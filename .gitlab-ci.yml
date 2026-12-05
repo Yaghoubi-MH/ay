@@ -1,0 +1,57 @@
+stages:
+  - setup
+  - lint
+  - test
+  - build
+  - deploy
+
+variables:
+  NODE_ENV: test
+  PNPM_HOME: "$CI_PROJECT_DIR/.pnpm-store" # optional custom pnpm store
+
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - node_modules/
+    - .pnpm-store/
+
+setup:
+  stage: setup
+  image: node:20
+  script:
+    - corepack enable
+    - pnpm fetch
+    - pnpm install --offline
+
+lint:
+  stage: lint
+  image: node:20
+  script:
+    - pnpm lint
+  only:
+    - branches
+    - merge_requests
+
+test:
+  stage: test
+  image: node:20
+  script:
+    - pnpm test
+  only:
+    - branches
+    - merge_requests
+
+build:
+  stage: build
+  script:
+    - pnpm build
+  artifacts:
+    paths:
+      - .next
+
+deploy:
+  stage: deploy
+  only:
+    - main # Deploy only from main branch
+  script:
+    - pm2 restart aynolhayaat || pm2 start pnpm --name aynolhayaat -- start
