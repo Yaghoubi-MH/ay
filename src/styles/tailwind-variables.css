@@ -1,0 +1,6 @@
+@import "./tokens.css";
+
+@theme inline {
+  --color-brand-500: var(--color-brand-500);
+  --color-txt: var(--color-base-bg);
+}

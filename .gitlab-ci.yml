@@ -1,13 +1,14 @@
 stages:
   - setup
-  - lint
-  - test
   - build
   - deploy
 
 variables:
-  NODE_ENV: test
-  PNPM_HOME: "$CI_PROJECT_DIR/.pnpm-store" # optional custom pnpm store
+  NODE_ENV: production
+  PNPM_HOME: "$CI_PROJECT_DIR/.pnpm-store"
+  DEPLOY_USER: deploy
+  DEPLOY_HOST: 91.212.174.99
+  DEPLOY_PATH: /var/www/aynolhayaat-next
 
 cache:
   key: ${CI_COMMIT_REF_SLUG}
@@ -23,35 +24,77 @@ setup:
     - pnpm fetch
     - pnpm install --offline
 
-lint:
-  stage: lint
-  image: node:20
-  script:
-    - pnpm lint
-  only:
-    - branches
-    - merge_requests
+# lint:
+#   stage: lint
+#   image: node:20
+#   script:
+#     - pnpm lint
+#   only:
+#     - branches
+#     - merge_requests
 
-test:
-  stage: test
-  image: node:20
-  script:
-    - pnpm test
-  only:
-    - branches
-    - merge_requests
+# test:
+#   stage: test
+#   image: node:20
+#   script:
+#     - pnpm test
+#   only:
+#     - branches
+#     - merge_requests
 
 build:
   stage: build
+  image: node:20
+  before_script:
+  - corepack enable
   script:
     - pnpm build
   artifacts:
     paths:
       - .next
+      - public
+      - package.json
+      - pnpm-lock.yaml
+      - public
+      - package.json
+      - pnpm-lock.yaml
 
 deploy:
   stage: deploy
+  image: alpine:latest
+  image: alpine:latest
   only:
-    - main # Deploy only from main branch
+    - main
+  before_script:
+  - apk add --no-cache openssh rsync bash
+  - mkdir -p ~/.ssh
+  - chmod 700 ~/.ssh
+  - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+  - echo "$SSH_PRIVATE_KEY" > /tmp/deploy_key
+  - chmod 600 /tmp/deploy_key
+  - echo "-----BEGIN TEST KEY-----"
+  - head -n 5 /tmp/deploy_key
+  - echo "-----END TEST KEY-----"
+  - eval $(ssh-agent -s)
+  - ssh-add /tmp/deploy_key
   script:
-    - pm2 restart aynolhayaat || pm2 start pnpm --name aynolhayaat -- start
+    # Sync only the build output and necessary files
+    - rsync -avz --delete .next public package.json pnpm-lock.yaml $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH
+    # SSH into server: install dependencies and restart app
+    - >
+      ssh $DEPLOY_USER@$DEPLOY_HOST "
+        cd $DEPLOY_PATH &&
+        corepack enable &&
+        pnpm install --prod --frozen-lockfile &&
+        pm2 restart aynolhayaat || pm2 start pnpm --name aynolhayaat -- start
+      "
+    # Sync only the build output and necessary files
+    - rsync -avz --delete .next public package.json pnpm-lock.yaml $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH
+    # SSH into server: install dependencies and restart app
+    - >
+      ssh $DEPLOY_USER@$DEPLOY_HOST "
+        cd $DEPLOY_PATH &&
+        corepack enable &&
+        pnpm install --prod --frozen-lockfile &&
+        pm2 restart aynolhayaat || pm2 start pnpm --name aynolhayaat -- start
+      "

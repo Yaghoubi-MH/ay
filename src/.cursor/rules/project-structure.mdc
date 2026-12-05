@@ -1,0 +1,39 @@
+---
+description: Follow this repo's folders and install shadcn components before writing new UI
+alwaysApply: true
+---
+
+# Structure and shadcn
+
+Repo root is the parent of `src` (`pnpm`, `components.json`). Run the shadcn CLI from that root.
+
+## New UI
+
+When adding a component, search shadcn first (`pnpm dlx shadcn@latest search <name>`, or ui.shadcn.com).
+
+- If it exists and `src/components/ui/<name>.tsx` is missing, install it: `pnpm dlx shadcn@latest add <name>`. Do not hand-write the primitive.
+- Leave `src/components/ui/` as the installed primitive. App code does not import it directly.
+- Add a wrapper at `src/components/<name>/<name>.tsx`:
+  - Import the primitive as `ShadcnX` from `@/components/ui/<name>`.
+  - Type props with `ComponentProps<typeof ShadcnX>`. Narrow `variant` only when a screen needs a subset (`components/button/button.tsx`).
+  - Default-export a single component. Named-export each part when shadcn exports several (`card`, `pagination`).
+  - Add `"use client"` only when the wrapper needs it.
+
+```tsx
+import { Input as ShadcnInput } from "@/components/ui/input";
+import { type ComponentProps } from "react";
+
+type Props = ComponentProps<typeof ShadcnInput>;
+
+export default function Input({ ...props }: Props) {
+  return <ShadcnInput {...props} />;
+}
+```
+
+## Where code goes
+
+- Feature UI: `src/components/<feature>/<feature>.tsx`. Private pieces: `src/components/<feature>/_components/`.
+- Routes: `src/app/(app)` and `src/app/(auth)`. Route-only pieces: `_components/` and `_actions/` beside that route.
+- API calls: `src/services/<name>.service.ts`. Shared types: `src/types/`. Hooks: `src/hooks/`. Utilities: `src/lib/`.
+- Design tokens: `src/desgin-system/tokens.json` (keep this folder name).
+- Server components by default.
